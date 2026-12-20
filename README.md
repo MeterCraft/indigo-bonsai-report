@@ -28,8 +28,8 @@ provisioning profiles are published here; see [Artifacts and checksums](#artifac
 
 The iPhone XR is not supported by Adobe for Project Indigo. Adobe's announcement describes
 support for Pro/Pro Max iPhones from series 12 and non-Pro iPhones from series 14; Indigo also
-relies on profiles calibrated for each phone and camera module. Supported iPhones have 6 GB of
-RAM, versus the XR's 3 GB, and different camera hardware.
+relies on profiles calibrated for each phone and camera module. Supported iPhones have at
+least 6 GB of RAM, versus the XR's 3 GB, and different camera hardware.
 
 ## What was patched (v8)
 
@@ -170,17 +170,19 @@ The patcher never modifies its input IPA; the output is written atomically and d
 You must supply your own local copy of the original IPA.
 
 ```bash
-git clone https://github.com/MeterCraft/ios-compatibility-patcher.git
-cd ios-compatibility-patcher
+PATCHER=/path/to/ios-compatibility-patcher
+REPORT=/path/to/indigo-bonsai-xr-report
+
+git clone https://github.com/MeterCraft/ios-compatibility-patcher.git "$PATCHER"
+cd "$PATCHER"
 git checkout 80804f9   # or later main
 python3.12 -m venv .venv
 .venv/bin/pip install -e .
 
-# From this report repository's directory:
-.venv/bin/iospatcher patch \
+"$PATCHER/.venv/bin/iospatcher" patch \
   /path/to/com.adobelabs.bonsai_v1.2.1.ipa \
   --output /path/to/indigo-v8-unsigned.ipa \
-  --config /path/to/indigo-bonsai-xr-report/artifacts/v8-profile.json \
+  --config "$REPORT/artifacts/v8-profile.json" \
   --json --report /path/to/v8-report.json
 ```
 
