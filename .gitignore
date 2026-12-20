@@ -1,0 +1,9 @@
+# IPA binaries, certificates and provisioning profiles are never published here.
+*.ipa
+*.p12
+*.mobileprovision
+*.cer
+*.pem
+*.key
+__pycache__/
+.DS_Store

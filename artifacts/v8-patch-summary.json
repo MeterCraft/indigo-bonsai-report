@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "subject": "Project Indigo / Bonsai 1.2.1 on iPhone XR (v8)",
+  "patcher": {
+    "name": "iospatcher",
+    "version": "0.1.0",
+    "repository": "https://github.com/MeterCraft/ios-compatibility-patcher",
+    "minimum_commit": "80804f9",
+    "report_timestamp_utc": "2026-12-20T11:39:59+00:00"
+  },
+  "input": {
+    "size_bytes": 234740888,
+    "sha256": "ee7c147e6c29818baab1ab8d433539a89547854f4c90c881d46fb5bda2b49798",
+    "entries": 269,
+    "file_entries": 175,
+    "uncompressed_size_bytes": 361350631,
+    "redistributed": false
+  },
+  "output": {
+    "size_bytes": 234414118,
+    "sha256": "dc0f14147ea9570e7668fe3d426c19efa6ba45a6dc61d1fa1d285e76126a3354",
+    "unsigned": true,
+    "signature_state": "stale-or-invalid",
+    "structure_valid": true,
+    "installable_on_stock_device": null,
+    "redistributed": false
+  },
+  "effective_patches": {
+    "minimumOSVersion": true,
+    "injectCompatibilityLayer": false,
+    "spoofDeviceInformation": false,
+    "spoofSystemVersion": false,
+    "injectIntoExtensions": false,
+    "relaxRequiredDeviceCapabilities": false,
+    "removeSupportedDevices": false,
+    "swiftABICompatibility": true,
+    "bypassDeviceSupportGate": true,
+    "cameraDeviceModelFallback": true,
+    "signing_tool": "none"
+  },
+  "applied": {
+    "minimum_os_version": {
+      "before": "18.5",
+      "after": "15.0",
+      "bundles": [
+        "Payload/Indigo.app",
+        "Payload/Indigo.app/Extensions/locked_screen_capture_extension.appex",
+        "Payload/Indigo.app/PlugIns/control_button_extension.appex"
+      ]
+    },
+    "swift_abi_compatibility": {
+      "rule": "tipkit-popover-tip-optional-edge",
+      "architecture": "arm64",
+      "renamed_tipkit_imports": [
+        {
+          "index": 3130,
+          "library": "/System/Library/Frameworks/TipKit.framework/TipKit",
+          "change": "popoverTip(_:arrowEdge:action:) optional-Edge symbol to non-optional-Edge symbol"
+        },
+        {
+          "index": 3131,
+          "library": "/System/Library/Frameworks/TipKit.framework/TipKit",
+          "change": "related mangled symbol renamed with the same substitution"
+        }
+      ],
+      "call_sites": [
+        {"address": "0x1000943e0", "action": "explicit-edge-unchanged"},
+        {"address": "0x10011f11c", "action": "edge-nil-to-top", "w1_immediate": {"before": 4, "after": 0}},
+        {"address": "0x10011f1e8", "action": "edge-nil-to-top", "w1_immediate": {"before": 4, "after": 0}},
+        {"address": "0x10016880c", "action": "edge-nil-to-top", "w1_immediate": {"before": 4, "after": 0}},
+        {"address": "0x100176518", "action": "edge-nil-to-top", "w1_immediate": {"before": 4, "after": 0}},
+        {"address": "0x100177330", "action": "edge-nil-to-top", "w1_immediate": {"before": 4, "after": 0}},
+        {"address": "0x100448aa4", "action": "edge-nil-to-top", "w1_immediate": {"before": 4, "after": 0}}
+      ]
+    },
+    "device_support_gate_bypass": {
+      "rule": "indigo-lensspec-is-device-supported",
+      "architecture": "arm64",
+      "address": "0x100474858",
+      "symbol": "_$s50helios_experimental_bonsai_camera_app_device_specs12LensSpecObjcC17isDeviceSupportedSbyFZ",
+      "original_bytes_8": "fd7bbfa9fd030091",
+      "patched_bytes_8": "20008052c0035fd6",
+      "replacement": "mov w0, #1; ret",
+      "note": "Bypasses the app-level eligibility check only; does not add hardware or calibration."
+    },
+    "camera_device_model_fallback": {
+      "rule": "indigo-nextcam-device-model-fallback",
+      "architecture": "arm64",
+      "address": "0x1023da650",
+      "symbol": "__ZN7nextcam5apple11deviceModelEv",
+      "verified_original_body_bytes": 124,
+      "model_enum": 101,
+      "model_name": "DEVICE_MODEL_IPHONE_12_PRO",
+      "original_bytes_8": "ff0301d1f44f02a9",
+      "patched_bytes_8": "a00c8052c0035fd6",
+      "replacement": "mov w0, #101; ret",
+      "note": "Selects an embedded iPhone 12 Pro profile on iPhone XR hardware; does not add XR calibration."
+    }
+  },
+  "changes": {
+    "files_modified": [
+      "Payload/Indigo.app/Extensions/locked_screen_capture_extension.appex/Info.plist",
+      "Payload/Indigo.app/Indigo",
+      "Payload/Indigo.app/Info.plist",
+      "Payload/Indigo.app/PlugIns/control_button_extension.appex/Info.plist"
+    ],
+    "files_added": [],
+    "compatibility_dylib_added": false,
+    "compatibility_config_added": false,
+    "main_executable_diff_vs_original": {
+      "bytes_changed": 67,
+      "ranges": 12
+    }
+  },
+  "device_test": {
+    "result": "ui-and-setup-work; live-frame-rendering-triggers-gpu-reset-and-reboot",
+    "camera_daemon_capture": "streaming started, still processed and raw image delivered with err:0",
+    "gpu_failure": [
+      "ReportCrash logged GPURestartReport at 13:01:57.845",
+      "Indigo(Metal) command buffers aborted with kIOGPUCommandBufferCallbackErrorSubmissionsIgnored at 13:01:58.192-13:01:58.458",
+      "Indigo logging stopped at 13:01:58.465; device rebooted (new boot session and daemon PIDs at 13:03:46)"
+    ],
+    "conclusion": "A12 GPU/Metal hard fault plus missing XR calibration; no small software-only fix identified."
+  }
+}

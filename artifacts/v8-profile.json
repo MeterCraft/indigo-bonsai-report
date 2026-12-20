@@ -1,0 +1,27 @@
+{
+  "device": {
+    "model": "iPhone11,8",
+    "machine": "N841AP",
+    "name": "iPhone XR"
+  },
+  "ios": {
+    "version": "18.3",
+    "minimumVersion": "15.0",
+    "build": "22D63"
+  },
+  "patches": {
+    "minimumOSVersion": true,
+    "injectCompatibilityLayer": false,
+    "spoofDeviceInformation": false,
+    "spoofSystemVersion": false,
+    "injectIntoExtensions": false,
+    "relaxRequiredDeviceCapabilities": false,
+    "removeSupportedDevices": false,
+    "swiftABICompatibility": true,
+    "bypassDeviceSupportGate": true,
+    "cameraDeviceModelFallback": true
+  },
+  "signing": {
+    "tool": "none"
+  }
+}
