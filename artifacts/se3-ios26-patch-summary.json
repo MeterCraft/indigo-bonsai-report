@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "subject": "Project Indigo / Bonsai 1.2.1 on iPhone SE (3rd generation), iOS 26.7.1 (UI layout candidate)",
+  "patcher": {
+    "name": "iospatcher",
+    "version": "0.1.0",
+    "repository": "https://github.com/MeterCraft/ios-compatibility-patcher",
+    "minimum_commit": "7c75999",
+    "report_timestamp_utc": "2026-12-21T12:27:09+00:00"
+  },
+  "input": {
+    "size_bytes": 234740888,
+    "sha256": "ee7c147e6c29818baab1ab8d433539a89547854f4c90c881d46fb5bda2b49798",
+    "entries": 269,
+    "file_entries": 175,
+    "uncompressed_size_bytes": 361350631,
+    "redistributed": false
+  },
+  "output": {
+    "size_bytes": 234414186,
+    "sha256": "a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3",
+    "unsigned": true,
+    "signature_state": "stale-or-invalid",
+    "structure_valid": true,
+    "installable_on_stock_device": null,
+    "redistributed": false
+  },
+  "effective_patches": {
+    "minimumOSVersion": false,
+    "injectCompatibilityLayer": false,
+    "spoofDeviceInformation": false,
+    "spoofSystemVersion": false,
+    "injectIntoExtensions": false,
+    "relaxRequiredDeviceCapabilities": false,
+    "removeSupportedDevices": false,
+    "swiftABICompatibility": false,
+    "bypassDeviceSupportGate": true,
+    "cameraDeviceModelFallback": true,
+    "cameraUILayoutFix": true,
+    "signing_tool": "none"
+  },
+  "applied": {
+    "minimum_os_version": {
+      "modified": false,
+      "reason": "iOS 26.7.1 already satisfies the app's iOS 18.5 minimum; plists left untouched."
+    },
+    "swift_abi_compatibility": {
+      "enabled": false,
+      "reason": "iOS 26.7.1 already provides the TipKit symbol missing on iOS 18.3."
+    },
+    "device_support_gate_bypass": {
+      "rule": "indigo-lensspec-is-device-supported",
+      "architecture": "arm64",
+      "address": "0x100474858",
+      "symbol": "_$s50helios_experimental_bonsai_camera_app_device_specs12LensSpecObjcC17isDeviceSupportedSbyFZ",
+      "original_bytes_8": "fd7bbfa9fd030091",
+      "patched_bytes_8": "20008052c0035fd6",
+      "replacement": "mov w0, #1; ret",
+      "note": "Bypasses the app-level eligibility check only; does not add hardware or calibration."
+    },
+    "camera_device_model_fallback": {
+      "rule": "indigo-nextcam-device-model-fallback",
+      "architecture": "arm64",
+      "address": "0x1023da650",
+      "symbol": "__ZN7nextcam5apple11deviceModelEv",
+      "verified_original_body_bytes": 124,
+      "model_enum": 101,
+      "model_name": "DEVICE_MODEL_IPHONE_12_PRO",
+      "original_bytes_8": "ff0301d1f44f02a9",
+      "patched_bytes_8": "a00c8052c0035fd6",
+      "replacement": "mov w0, #101; ret",
+      "note": "iPhone14,6 is absent from the device-model table and embedded camera characteristics; selects an embedded iPhone 12 Pro profile on SE 3 hardware and does not add SE 3 calibration."
+    },
+    "camera_ui_layout_fix": {
+      "rule": "indigo-camera-small-screen-layout",
+      "architecture": "arm64",
+      "status": "applied-pending-device-verification",
+      "description": "Selects the iPad camera geometry and row-height branches on the 375x667 pt SE 3 screen: centered 3:4 preview, 140 pt bottom panel, 63 pt mode row and 77 pt capture rows.",
+      "unchanged_phone_branches": [
+        "HUD MacroModeView visibility (0x10009141c)",
+        "phone ancillary tool buttons including Zebra (0x10009d360)"
+      ],
+      "sites": [
+        {
+          "site": "camera-view-geometry",
+          "address": "0x10001d9c8",
+          "original_bytes": "c1010054",
+          "patched_bytes": "1f2003d5",
+          "replacement": "nop"
+        },
+        {
+          "site": "camera-bottom-row-1",
+          "address": "0x100092200",
+          "original_bytes": "001c611e",
+          "patched_bytes": "1f2003d5",
+          "replacement": "nop"
+        },
+        {
+          "site": "camera-bottom-row-2",
+          "address": "0x1000922c8",
+          "original_bytes": "001c611e",
+          "patched_bytes": "1f2003d5",
+          "replacement": "nop"
+        },
+        {
+          "site": "camera-bottom-inner-row",
+          "address": "0x100093e04",
+          "original_bytes": "001c611e",
+          "patched_bytes": "1f2003d5",
+          "replacement": "nop"
+        }
+      ],
+      "note": "Camera capture and photo-development code are untouched."
+    }
+  },
+  "changes": {
+    "files_modified": [
+      "Payload/Indigo.app/Indigo"
+    ],
+    "files_added": [],
+    "info_plists_modified": false,
+    "extensions_modified": false,
+    "compatibility_dylib_added": false,
+    "compatibility_config_added": false,
+    "main_executable_diff_vs_original": {
+      "bytes_changed": 31,
+      "ranges": 7
+    }
+  },
+  "device_test": {
+    "device": "iPhone SE (3rd generation), iPhone14,6 / D49AP, A15 Bionic, 4 GB RAM, iOS 26.7.1, stock",
+    "camera_candidate_without_ui_fix": {
+      "local_output_size_bytes": 234414152,
+      "local_output_sha256": "86a0ec9eb9f4b6780ffa47b451c27bcb2abfd30ca570dad84c00f01e841059e3",
+      "result": "external signing and installation succeeded; app launches, takes photos and develops them",
+      "developed_photo": "IDG_20261220_141347_373.jpg (3024x4032)",
+      "ui_issue": "On the 375x667 pt screen the mode row and capture row overlap and the roughly 67.5 pt shutter ring is clipped by the bottom edge."
+    },
+    "ui_layout_candidate": {
+      "local_output_size_bytes": 234414186,
+      "local_output_sha256": "a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3",
+      "status": "built and byte-verified; on-device UI verification pending external signing and installation"
+    }
+  }
+}

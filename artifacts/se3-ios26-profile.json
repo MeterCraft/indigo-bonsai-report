@@ -1,0 +1,27 @@
+{
+  "device": {
+    "model": "iPhone14,6",
+    "machine": "D49AP",
+    "name": "iPhone SE (3rd generation)"
+  },
+  "ios": {
+    "version": "26.7.1",
+    "minimumVersion": "15.0"
+  },
+  "patches": {
+    "minimumOSVersion": false,
+    "injectCompatibilityLayer": false,
+    "spoofDeviceInformation": false,
+    "spoofSystemVersion": false,
+    "injectIntoExtensions": false,
+    "relaxRequiredDeviceCapabilities": false,
+    "removeSupportedDevices": false,
+    "swiftABICompatibility": false,
+    "bypassDeviceSupportGate": true,
+    "cameraDeviceModelFallback": true,
+    "cameraUILayoutFix": true
+  },
+  "signing": {
+    "tool": "none"
+  }
+}

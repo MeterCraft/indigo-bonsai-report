@@ -1,8 +1,12 @@
 # SHA-256 checksums for distributed report artifacts (verify with: sha256sum -c artifacts/checksums.sha256)
 # Local IPA digests (NOT distributed; verify copies you already have):
 # ee7c147e6c29818baab1ab8d433539a89547854f4c90c881d46fb5bda2b49798  com.adobelabs.bonsai_v1.2.1.ipa (original input)
-# dc0f14147ea9570e7668fe3d426c19efa6ba45a6dc61d1fa1d285e76126a3354  com.adobelabs.bonsai_v1.2.1_patched_v8_camerafallback_unsigned.ipa (patched output)
-cd06c2802f11ea13ede472de6e24bb64a7862fabcd66e4f16b1e1a27dde9326c  artifacts/v8-profile.json
+# dc0f14147ea9570e7668fe3d426c19efa6ba45a6dc61d1fa1d285e76126a3354  com.adobelabs.bonsai_v1.2.1_patched_v8_camerafallback_unsigned.ipa (XR v8 patched output)
+# 86a0ec9eb9f4b6780ffa47b451c27bcb2abfd30ca570dad84c00f01e841059e3  com.adobelabs.bonsai_v1.2.1_und3fined_patched_se3_ios26_unsigned.ipa (SE 3 camera-working candidate, no UI layout fix)
+# a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3  com.adobelabs.bonsai_v1.2.1_und3fined_patched_se3_ios26_ui_unsigned.ipa (SE 3 UI layout candidate, on-device verification pending)
+eebeb7807e80b8c03cff5facab7643e19dd3aebb33968d54f6ff8fbb11b5a3ba  artifacts/se3-ios26-patch-summary.json
+f4c7b8deb29262c0f755071e640d4779d48a84236f4b00515b73f4196fabd9e7  artifacts/se3-ios26-profile.json
 052a3401a704e19377340c512aabf860e93bd9fdc60bb2b6d1540432be115cc7  artifacts/v8-patch-summary.json
-2b71c499bf07d4ab077cde7c312cb22c0ab2cee9be9e5703ec7432649af832ae  README.md
+cd06c2802f11ea13ede472de6e24bb64a7862fabcd66e4f16b1e1a27dde9326c  artifacts/v8-profile.json
+97bad08abbfd32a6d006e3092961af2105edc98cc62a662a2139a5809b96b91b  README.md
 8106c8b7cb05289a394c3f2bfc903bd40a294774a7aad593803a8f7daa18af57  LICENSE

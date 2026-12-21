@@ -1,15 +1,22 @@
-# Project Indigo / Bonsai on iPhone XR
+# Project Indigo / Bonsai on iPhone XR and iPhone SE (3rd generation)
 
-**Unofficial compatibility and failure investigation for Project Indigo / Bonsai
-(`com.adobelabs.bonsai`) 1.2.1 on an iPhone XR.**
+**Unofficial compatibility investigation for Project Indigo / Bonsai
+(`com.adobelabs.bonsai`) 1.2.1 on unsupported iPhones.**
 
-> **Result:** the app can be launched, set up and navigated on a jailbroken iPhone XR, and
+> **iPhone XR (iOS 18.3, jailbroken):** the app can be launched, set up and navigated, and
 > the camera daemon successfully streams, captures and delivers a raw still. Rendering and
 > developing real camera frames, however, triggers an Apple GPU/Metal hard fault, a GPU
 > restart and a device reboot. The iPhone XR is not an officially supported device and has
 > neither its own calibrated camera profile nor an A12-compatible Indigo render/develop
 > pipeline. **This is not fixed by the patches and there is no evidence a small software-only
 > patch can make the camera functional on the XR.**
+>
+> **iPhone SE (3rd generation, iOS 26.7.1, stock):** with only the opt-in device-support gate
+> bypass, camera device-model fallback and external signing, the app launches, takes photos
+> and develops them. The SE 3 is also unsupported and uncalibrated. Its 375x667 pt camera
+> screen had overlapping controls and a clipped shutter ring; an opt-in camera UI layout fix
+> has been built and is **pending on-device verification** (see
+> [iPhone SE (3rd generation) on iOS 26.7.1](#iphone-se-3rd-generation-on-ios-2671)).
 
 This repository is the separate report/case study for that work. The actual patching tool is
 [**MeterCraft/ios-compatibility-patcher**](https://github.com/MeterCraft/ios-compatibility-patcher),
@@ -30,6 +37,9 @@ The iPhone XR is not supported by Adobe for Project Indigo. Adobe's announcement
 support for Pro/Pro Max iPhones from series 12 and non-Pro iPhones from series 14; Indigo also
 relies on profiles calibrated for each phone and camera module. Supported iPhones have at
 least 6 GB of RAM, versus the XR's 3 GB, and different camera hardware.
+
+A second unsupported test device, an iPhone SE (3rd generation) on stock iOS 26.7.1, is
+covered [below](#iphone-se-3rd-generation-on-ios-2671).
 
 ## What was patched (v8)
 
@@ -142,32 +152,119 @@ rebooting the phone. A supported iPhone is the practical way to use Project Indi
   suffer severe Jetsam pressure in the earlier run, but the clean live-syslog run shows a
   direct GPU restart/Metal abort with no Indigo Jetsam kill.
 
+## iPhone SE (3rd generation) on iOS 26.7.1
+
+| | |
+| --- | --- |
+| Device | iPhone SE (3rd generation, `iPhone14,6`, board `D49AP`), Apple A15 Bionic, 4 GB RAM, 375x667 pt screen |
+| OS | iOS 26.7.1, stock (no jailbreak) |
+| App | Project Indigo / Bonsai `1.2.1` (`com.adobelabs.bonsai`), signed externally by the owner |
+| Test date | 2026-12-20 (camera/develop) and 2026-12-21 (UI fix build) |
+
+### Patches used
+
+The SE 3 profile enables only the opt-in rules that are needed on iOS 26.7.1 and leaves the
+runtime dylib and global device spoofing disabled:
+
+| Patch | What it does |
+| --- | --- |
+| `patches.minimumOSVersion` | Disabled: iOS 26.7.1 already satisfies the app's iOS 18.5 minimum. |
+| `patches.swiftABICompatibility` | Disabled: iOS 26.7.1 already provides the TipKit symbol missing on iOS 18.3. |
+| `patches.bypassDeviceSupportGate` | Replaces the verified `LensSpecObjc.isDeviceSupported` body at `0x100474858` with `mov w0, #1; ret`. |
+| `patches.cameraDeviceModelFallback` | Replaces `nextcam::apple::deviceModel()` at `0x1023da650` with `mov w0, #101; ret` (`DEVICE_MODEL_IPHONE_12_PRO`). `iPhone14,6` is absent from Bonsai's device-model table and embedded camera characteristics, so the fallback uses an iPhone 12 Pro profile; there is no SE 3 calibration. |
+| `patches.cameraUILayoutFix` | **Built, pending on-device verification.** Changes four layout instructions to `nop` so the camera UI uses the iPad geometry and row-height branches on the 375x667 pt screen. |
+
+### Camera capture and photo development work
+
+With the gate bypass and iPhone 12 Pro camera-model fallback (the SE 3 profile without
+`cameraUILayoutFix`), the app launches, takes photos and develops them successfully. A
+developed photo (`IDG_20261220_141347_373.jpg`, 3024x4032) confirmed that the capture and
+development pipeline works on the SE 3 despite the device not being officially supported.
+The camera daemon and the photo-development code are not modified by any of these patches.
+
+### Compact-screen camera UI overlap
+
+A screenshot from the SE 3 (750x1334 px = 375x667 pt) showed the phone layout's bottom
+controls overlapping and the shutter ring clipped by the bottom of the screen:
+
+- `CameraView.body` phone geometry uses height
+  `min(max(0, H - 64), W / 0.75) = 500` pt and full width `375` pt (`H = 647`, `W = 375`),
+  so the preview occupies y = 84..583.5 pt.
+- `CameraUIView.bottomPanelHeight` computes `max(0, (647 - 64) - 500) = 83` pt for the
+  bottom panel.
+- `CameraUIView.bottomPane` splits that 83 pt panel into two `0.5 * panel = 41.5` pt rows
+  on the phone branch, causing the mode row and capture row to overlap while the roughly
+  67.5 pt shutter ring is clipped by the screen bottom.
+
+The shipped iPad branches avoid that collision: the iPad geometry uses
+`height = min(max(0, (H - 64) - 140), W / 0.75)` and `width = height * 0.75`, yielding a
+332.25x443 pt centered preview with side margins and a 140 pt bottom panel, and the iPad row
+heights are `min(0.45 * panel, 144) = 63` pt for the mode row and
+`min(0.55 * panel, 120) = 77` pt for the capture rows.
+
+The opt-in `patches.cameraUILayoutFix` rule
+(`indigo-camera-small-screen-layout`, module `src/iospatcher/camerauilayout.py` in patcher
+commit `7c75999`) locates four unique 40-byte context fingerprints and replaces four arm64
+instructions in place with `nop` (`1f2003d5`):
+
+| Address | Site | Original | Patched |
+| --- | --- | --- | --- |
+| `0x10001d9c8` | `CameraView.body` geometry branch (`b.ne`) | `c1010054` | `1f2003d5` (`nop`) |
+| `0x100092200` | bottom pane row 1 `isIpad` `fcsel` | `001c611e` | `1f2003d5` (`nop`) |
+| `0x1000922c8` | bottom pane row 2 `isIpad` `fcsel` | `001c611e` | `1f2003d5` (`nop`) |
+| `0x100093e04` | bottom pane inner row `isIpad` `fcsel` | `001c611e` | `1f2003d5` (`nop`) |
+
+The other `isIpad` branches are deliberately left on phone behavior: the HUD keeps its
+`MacroModeView` and the phone tool buttons (including Zebra) stay available. The rule fails
+closed unless all four exact original contexts, or all four exact already-patched contexts,
+match in a main arm64/arm64e `MH_EXECUTE` slice; unrelated binaries are left byte-identical.
+
+### Build and verification status
+
+The rebuilt unsigned SE 3 UI candidate differs from the original IPA only in
+`Payload/Indigo.app/Indigo`: 31 bytes across 7 ranges (16 UI bytes in 4 instruction ranges,
+7 gate bytes in 2 ranges, 8 camera-fallback bytes). No plist, extension, framework or dylib
+entries changed relative to the original.
+
+The camera capture/develop result was verified on device with the previous SE 3 candidate
+(without the UI layout fix). The UI layout fix has been byte-verified against the original
+Bonsai binary and covered by synthetic Mach-O tests, but **has not yet been verified on the
+SE 3**; the rebuilt unsigned IPA must be re-signed by the owner before installation.
+
 ## Artifacts and checksums
 
-Only documentation, the build profile, a sanitized patch summary and checksums are
-distributed. The original App Store IPA and patched IPA are **not** redistributed here
-(Project Indigo/Bonsai is Adobe's proprietary software), and neither are certificates or
-provisioning profiles.
+Only documentation, build profiles, sanitized patch summaries and checksums are distributed.
+The original App Store IPA and patched IPAs are **not** redistributed here (Project
+Indigo/Bonsai is Adobe's proprietary software), and neither are certificates or provisioning
+profiles.
 
-To verify a local copy you already have:
+To verify local copies you already have:
 
 | File | Size (bytes) | SHA-256 |
 | --- | ---: | --- |
 | Original `com.adobelabs.bonsai_v1.2.1` IPA (input) | 234,740,888 | `ee7c147e6c29818baab1ab8d433539a89547854f4c90c881d46fb5bda2b49798` |
-| Patched v8 unsigned IPA (output) | 234,414,118 | `dc0f14147ea9570e7668fe3d426c19efa6ba45a6dc61d1fa1d285e76126a3354` |
+| Patched XR v8 unsigned IPA (output) | 234,414,118 | `dc0f14147ea9570e7668fe3d426c19efa6ba45a6dc61d1fa1d285e76126a3354` |
+| Patched SE 3 unsigned IPA, camera-working candidate without UI layout fix (output) | 234,414,152 | `86a0ec9eb9f4b6780ffa47b451c27bcb2abfd30ca570dad84c00f01e841059e3` |
+| Patched SE 3 unsigned IPA, UI layout fix candidate, on-device verification pending (output) | 234,414,186 | `a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3` |
 
 Repository files:
 
-- [`artifacts/v8-profile.json`](artifacts/v8-profile.json) — the exact `iospatcher` profile used.
+- [`artifacts/v8-profile.json`](artifacts/v8-profile.json) — the exact `iospatcher` profile used for the XR v8 build.
 - [`artifacts/v8-patch-summary.json`](artifacts/v8-patch-summary.json) — sanitized machine-readable
-  summary of the patch report (addresses, replacement bytes, modified files, checksums).
+  summary of the XR v8 patch report (addresses, replacement bytes, modified files, checksums).
+- [`artifacts/se3-ios26-profile.json`](artifacts/se3-ios26-profile.json) — the exact `iospatcher`
+  profile for the SE 3 / iOS 26.7.1 build, including `cameraUILayoutFix`.
+- [`artifacts/se3-ios26-patch-summary.json`](artifacts/se3-ios26-patch-summary.json) — sanitized
+  summary of the SE 3 UI layout candidate report.
 - [`artifacts/checksums.sha256`](artifacts/checksums.sha256) — checksums for this repository's
-  artifacts and the two IPA digests.
+  artifacts and local IPA digests.
 
-## Reproducing the patched IPA
+## Reproducing the patched IPAs
 
 The patcher never modifies its input IPA; the output is written atomically and deterministically.
 You must supply your own local copy of the original IPA.
+
+XR v8:
 
 ```bash
 PATCHER=/path/to/ios-compatibility-patcher
@@ -187,13 +284,31 @@ python3.12 -m venv .venv
 ```
 
 The input SHA-256 should be
-`ee7c147e6c29818baab1ab8d433539a89547854f4c90c881d46fb5bda2b49798`. The expected output
-SHA-256 with the same Python/zlib version is
+`ee7c147e6c29818baab1ab8d433539a89547854f4c90c881d46fb5bda2b49798`. The expected XR v8
+output SHA-256 with the same Python/zlib version is
 `dc0f14147ea9570e7668fe3d426c19efa6ba45a6dc61d1fa1d285e76126a3354`.
 
-An unsigned patched IPA is **not installable on stock iOS**. It was tested only on the
-author's jailbroken iPhone XR via TrollStore Lite. Do not expect App Store, AltStore, or
-stock-iOS installation to accept it, and do not upload or distribute the proprietary IPA.
+SE 3 / iOS 26.7.1 UI layout candidate:
+
+```bash
+git checkout 7c75999   # or later main
+
+"$PATCHER/.venv/bin/iospatcher" patch \
+  /path/to/com.adobelabs.bonsai_v1.2.1.ipa \
+  --output /path/to/indigo-se3-ios26-ui-unsigned.ipa \
+  --config "$REPORT/artifacts/se3-ios26-profile.json" \
+  --json --report /path/to/se3-report.json
+```
+
+The expected SE 3 UI candidate output SHA-256 with the same Python/zlib version is
+`a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3`. The earlier
+camera-working SE 3 candidate used the same profile with `cameraUILayoutFix` disabled.
+
+An unsigned patched IPA is **not installable on stock iOS**. The XR v8 build was tested on
+the author's jailbroken iPhone XR via TrollStore Lite; SE 3 builds were signed externally by
+the device owner (no certificates or provisioning profiles are distributed here). Do not
+expect App Store, AltStore, or stock-iOS installation to accept an unsigned IPA, and do not
+upload or distribute the proprietary IPA.
 
 ## Tooling reference
 
@@ -203,7 +318,7 @@ stock-iOS installation to accept it, and do not upload or distribute the proprie
   - [Limitations](https://github.com/MeterCraft/ios-compatibility-patcher/blob/main/docs/limitations.md)
 - Adobe Project Indigo announcement: <https://research.adobe.com/articles/indigo/indigo.html>
 - Apple's public device/OS support information and Indigo's official compatibility notes apply;
-  the iPhone XR is not on Adobe's supported list.
+  neither the iPhone XR nor the iPhone SE (3rd generation) is on Adobe's supported list.
 
 ## Disclaimer
 
