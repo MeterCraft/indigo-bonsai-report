@@ -14,8 +14,11 @@
 > **iPhone SE (3rd generation, iOS 26.7.1, stock):** with only the opt-in device-support gate
 > bypass, camera device-model fallback and external signing, the app launches, takes photos
 > and develops them. The SE 3 is also unsupported and uncalibrated. Its 375x667 pt camera
-> screen had overlapping controls and a clipped shutter ring; an opt-in camera UI layout fix
-> has been built and is **pending on-device verification** (see
+> screen had overlapping controls and a clipped shutter ring. A first UI layout candidate
+> (iPad geometry and row heights) fixed the overlap and clipping on device and kept
+> capture/develop working, but left about 21.4 pt side borders around the preview. A
+> follow-up candidate keeps the full-width phone viewfinder, enlarges the bottom panel to
+> 140 pt and is **pending on-device verification** (see
 > [iPhone SE (3rd generation) on iOS 26.7.1](#iphone-se-3rd-generation-on-ios-2671)).
 
 This repository is the separate report/case study for that work. The actual patching tool is
@@ -159,7 +162,7 @@ rebooting the phone. A supported iPhone is the practical way to use Project Indi
 | Device | iPhone SE (3rd generation, `iPhone14,6`, board `D49AP`), Apple A15 Bionic, 4 GB RAM, 375x667 pt screen |
 | OS | iOS 26.7.1, stock (no jailbreak) |
 | App | Project Indigo / Bonsai `1.2.1` (`com.adobelabs.bonsai`), signed externally by the owner |
-| Test date | 2026-12-20 (camera/develop) and 2026-12-21 (UI fix build) |
+| Test date | 2026-12-20 (camera/develop), 2026-12-21 (first UI layout candidate) and 2026-12-22 (full-width preview candidate build) |
 
 ### Patches used
 
@@ -172,7 +175,7 @@ runtime dylib and global device spoofing disabled:
 | `patches.swiftABICompatibility` | Disabled: iOS 26.7.1 already provides the TipKit symbol missing on iOS 18.3. |
 | `patches.bypassDeviceSupportGate` | Replaces the verified `LensSpecObjc.isDeviceSupported` body at `0x100474858` with `mov w0, #1; ret`. |
 | `patches.cameraDeviceModelFallback` | Replaces `nextcam::apple::deviceModel()` at `0x1023da650` with `mov w0, #101; ret` (`DEVICE_MODEL_IPHONE_12_PRO`). `iPhone14,6` is absent from Bonsai's device-model table and embedded camera characteristics, so the fallback uses an iPhone 12 Pro profile; there is no SE 3 calibration. |
-| `patches.cameraUILayoutFix` | **Built, pending on-device verification.** Changes four layout instructions to `nop` so the camera UI uses the iPad geometry and row-height branches on the 375x667 pt screen. |
+| `patches.cameraUILayoutFix` | **Follow-up candidate built, pending on-device verification.** Keeps the phone's full-width viewfinder geometry, changes `CameraUIView.bottomPanelHeight`'s `-64.0` reserve to `-7.0` so the bottom panel is 140 pt instead of 83 pt, and changes three row-height instructions to `nop` so the rows are 63 pt/77 pt instead of two equal 41.5 pt rows. |
 
 ### Camera capture and photo development work
 
@@ -202,10 +205,11 @@ The shipped iPad branches avoid that collision: the iPad geometry uses
 heights are `min(0.45 * panel, 144) = 63` pt for the mode row and
 `min(0.55 * panel, 120) = 77` pt for the capture rows.
 
-The opt-in `patches.cameraUILayoutFix` rule
-(`indigo-camera-small-screen-layout`, module `src/iospatcher/camerauilayout.py` in patcher
-commit `7c75999`) locates four unique 40-byte context fingerprints and replaces four arm64
-instructions in place with `nop` (`1f2003d5`):
+### First UI layout candidate (tested on device)
+
+The first `patches.cameraUILayoutFix` candidate (`indigo-camera-small-screen-layout`,
+patcher commit `7c75999`) selected the iPad geometry branch and the three iPad row-height
+branches by replacing four arm64 instructions with `nop` (`1f2003d5`):
 
 | Address | Site | Original | Patched |
 | --- | --- | --- | --- |
@@ -214,22 +218,52 @@ instructions in place with `nop` (`1f2003d5`):
 | `0x1000922c8` | bottom pane row 2 `isIpad` `fcsel` | `001c611e` | `1f2003d5` (`nop`) |
 | `0x100093e04` | bottom pane inner row `isIpad` `fcsel` | `001c611e` | `1f2003d5` (`nop`) |
 
+After external signing and installation on the SE 3, that candidate fixed the mode/capture
+row overlap and shutter clipping, and capture/photo development still worked. Its screenshot
+showed, however, a centered 332.25x443 pt preview with about 21.4 pt side borders (preview
+about y = 84..527 pt; mode pill about 10 pt above the panel; shutter row about 590..667 pt),
+which the owner found too narrow.
+
+### Full-width preview follow-up candidate (pending on-device verification)
+
+The follow-up keeps the phone geometry branch (verified byte-exact as an unchanged guard)
+so the preview remains full-width 375x500 pt at y = 84..584 pt, keeps the three iPad
+row-height branches, and enlarges the bottom panel from 83 pt to 140 pt by changing only the
+low two bytes of the `mov x8` immediate in `CameraUIView.bottomPanelHeight` (`-64.0` to
+`-7.0`): `647 - 7 - 500 = 140` pt, placed at y = 527..667 pt. The 140 pt panel overlays the
+lower 57 pt of the preview, leaving a full-width 375x443 pt visible image with no side
+borders and the same HUD/control geometry as the tested candidate:
+
+| Address | Site | Original | Patched |
+| --- | --- | --- | --- |
+| `0x10001d9c8` | `CameraView.body` phone geometry guard (`b.ne`) | `c1010054` | unchanged (must remain original) |
+| `0x10008eea4` | `CameraUIView.bottomPanelHeight` reserve (`-64.0` -> `-7.0`) | `080af8d2` | `8803f8d2` |
+| `0x100092200` | bottom pane row 1 `isIpad` `fcsel` | `001c611e` | `1f2003d5` (`nop`) |
+| `0x1000922c8` | bottom pane row 2 `isIpad` `fcsel` | `001c611e` | `1f2003d5` (`nop`) |
+| `0x100093e04` | bottom pane inner row `isIpad` `fcsel` | `001c611e` | `1f2003d5` (`nop`) |
+
 The other `isIpad` branches are deliberately left on phone behavior: the HUD keeps its
 `MacroModeView` and the phone tool buttons (including Zebra) stay available. The rule fails
-closed unless all four exact original contexts, or all four exact already-patched contexts,
-match in a main arm64/arm64e `MH_EXECUTE` slice; unrelated binaries are left byte-identical.
+closed unless the guard and all four rewrite sites match their exact known original contexts
+(or all four rewrite sites already carry the exact patched contexts with the guard original);
+a binary that already carries the earlier iPad-geometry layout is refused. Unrelated
+binaries are left byte-identical.
 
 ### Build and verification status
 
-The rebuilt unsigned SE 3 UI candidate differs from the original IPA only in
-`Payload/Indigo.app/Indigo`: 31 bytes across 7 ranges (16 UI bytes in 4 instruction ranges,
-7 gate bytes in 2 ranges, 8 camera-fallback bytes). No plist, extension, framework or dylib
-entries changed relative to the original.
+The rebuild of the current full-width candidate differs from the original IPA only in
+`Payload/Indigo.app/Indigo`: 29 bytes across 7 ranges (2 bytes for the `bottomPanelHeight`
+immediate, 12 bytes in 3 row-height instruction ranges, 7 gate bytes in 2 ranges, 8
+camera-fallback bytes). No plist, extension, framework or dylib entries changed relative to
+the original (269 entries). Relative to the tested first UI candidate, only 6 bytes in 2
+ranges differ: the geometry branch is restored to its original `b.ne` (`1f2003d5` ->
+`c1010054`) and the panel-height immediate changes (`080a` -> `8803`). The build is
+deterministic and byte-verified against the original Bonsai binary.
 
-The camera capture/develop result was verified on device with the previous SE 3 candidate
-(without the UI layout fix). The UI layout fix has been byte-verified against the original
-Bonsai binary and covered by synthetic Mach-O tests, but **has not yet been verified on the
-SE 3**; the rebuilt unsigned IPA must be re-signed by the owner before installation.
+The camera capture/develop result and the first UI candidate's overlap/clipping fix were
+verified on device; the current full-width preview candidate has been byte-verified and
+covered by synthetic Mach-O tests, but **has not yet been verified on the SE 3** and must be
+re-signed by the owner before installation.
 
 ## Artifacts and checksums
 
@@ -245,7 +279,8 @@ To verify local copies you already have:
 | Original `com.adobelabs.bonsai_v1.2.1` IPA (input) | 234,740,888 | `ee7c147e6c29818baab1ab8d433539a89547854f4c90c881d46fb5bda2b49798` |
 | Patched XR v8 unsigned IPA (output) | 234,414,118 | `dc0f14147ea9570e7668fe3d426c19efa6ba45a6dc61d1fa1d285e76126a3354` |
 | Patched SE 3 unsigned IPA, camera-working candidate without UI layout fix (output) | 234,414,152 | `86a0ec9eb9f4b6780ffa47b451c27bcb2abfd30ca570dad84c00f01e841059e3` |
-| Patched SE 3 unsigned IPA, UI layout fix candidate, on-device verification pending (output) | 234,414,186 | `a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3` |
+| Patched SE 3 unsigned IPA, first UI layout candidate (iPad geometry), tested on device (output) | 234,414,186 | `a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3` |
+| Patched SE 3 unsigned IPA, full-width preview UI candidate, on-device verification pending (output) | 234,414,156 | `4b04f2f3a3c354923eba8e2319eff1084ead8ca92986dc3f9daa720fb0e9419e` |
 
 Repository files:
 
@@ -255,7 +290,9 @@ Repository files:
 - [`artifacts/se3-ios26-profile.json`](artifacts/se3-ios26-profile.json) — the exact `iospatcher`
   profile for the SE 3 / iOS 26.7.1 build, including `cameraUILayoutFix`.
 - [`artifacts/se3-ios26-patch-summary.json`](artifacts/se3-ios26-patch-summary.json) — sanitized
-  summary of the SE 3 UI layout candidate report.
+  summary of the first SE 3 UI layout candidate (iPad geometry) report.
+- [`artifacts/se3-ios26-fullwidth-patch-summary.json`](artifacts/se3-ios26-fullwidth-patch-summary.json) —
+  sanitized summary of the current full-width preview SE 3 UI candidate report.
 - [`artifacts/checksums.sha256`](artifacts/checksums.sha256) — checksums for this repository's
   artifacts and local IPA digests.
 
@@ -288,20 +325,22 @@ The input SHA-256 should be
 output SHA-256 with the same Python/zlib version is
 `dc0f14147ea9570e7668fe3d426c19efa6ba45a6dc61d1fa1d285e76126a3354`.
 
-SE 3 / iOS 26.7.1 UI layout candidate:
+SE 3 / iOS 26.7.1 full-width preview UI candidate:
 
 ```bash
-git checkout 7c75999   # or later main
+git checkout 7b0d7d4   # or later main
 
 "$PATCHER/.venv/bin/iospatcher" patch \
   /path/to/com.adobelabs.bonsai_v1.2.1.ipa \
-  --output /path/to/indigo-se3-ios26-ui-unsigned.ipa \
+  --output /path/to/indigo-se3-ios26-fullwidth-unsigned.ipa \
   --config "$REPORT/artifacts/se3-ios26-profile.json" \
-  --json --report /path/to/se3-report.json
+  --json --report /path/to/se3-fullwidth-report.json
 ```
 
-The expected SE 3 UI candidate output SHA-256 with the same Python/zlib version is
-`a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3`. The earlier
+The expected full-width preview candidate output SHA-256 with the same Python/zlib version is
+`4b04f2f3a3c354923eba8e2319eff1084ead8ca92986dc3f9daa720fb0e9419e`. The same profile at patcher
+commit `7c75999` produced the tested first UI layout candidate
+(`a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3`). The earlier
 camera-working SE 3 candidate used the same profile with `cameraUILayoutFix` disabled.
 
 An unsigned patched IPA is **not installable on stock iOS**. The XR v8 build was tested on

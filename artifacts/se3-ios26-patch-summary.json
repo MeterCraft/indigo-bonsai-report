@@ -139,7 +139,8 @@
     "ui_layout_candidate": {
       "local_output_size_bytes": 234414186,
       "local_output_sha256": "a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3",
-      "status": "built and byte-verified; on-device UI verification pending external signing and installation"
+      "status": "tested on device via external signing; row overlap and shutter clipping were fixed and capture/develop still worked, but the 332.25x443 pt preview left about 21.4 pt side borders that the owner found too wide",
+      "screenshot_observation": "preview about 332.25x443 pt centered, top about 84 pt, bottom about 527 pt; mode pill protrudes about 10 pt above the panel and shutter row spans about 590..667 pt"
     }
   }
 }
