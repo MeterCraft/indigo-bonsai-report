@@ -362,7 +362,7 @@ XR v8:
 
 ```bash
 PATCHER=/path/to/ios-compatibility-patcher
-REPORT=/path/to/indigo-bonsai-xr-report
+REPORT=/path/to/indigo-bonsai-report
 
 git clone https://github.com/MeterCraft/ios-compatibility-patcher.git "$PATCHER"
 cd "$PATCHER"
