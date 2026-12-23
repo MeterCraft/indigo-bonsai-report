@@ -17,8 +17,11 @@
 > screen had overlapping controls and a clipped shutter ring. A first UI layout candidate
 > (iPad geometry and row heights) fixed the overlap and clipping on device and kept
 > capture/develop working, but left about 21.4 pt side borders around the preview. A
-> follow-up candidate keeps the full-width phone viewfinder, enlarges the bottom panel to
-> 140 pt and is **pending on-device verification** (see
+> follow-up candidate keeps the full-width phone viewfinder and enlarges the bottom panel to
+> 140 pt; the owner confirmed on device that it shows a nice, large preview and that capture
+> and photo development still work and look good. Tapping the preview to focus still crashed
+> the app; that crash was traced to a zero-sized GPU AE tap-weight-mask texture and an opt-in
+> dimension fix candidate is **pending on-device verification** (see
 > [iPhone SE (3rd generation) on iOS 26.7.1](#iphone-se-3rd-generation-on-ios-2671)).
 
 This repository is the separate report/case study for that work. The actual patching tool is
@@ -162,7 +165,7 @@ rebooting the phone. A supported iPhone is the practical way to use Project Indi
 | Device | iPhone SE (3rd generation, `iPhone14,6`, board `D49AP`), Apple A15 Bionic, 4 GB RAM, 375x667 pt screen |
 | OS | iOS 26.7.1, stock (no jailbreak) |
 | App | Project Indigo / Bonsai `1.2.1` (`com.adobelabs.bonsai`), signed externally by the owner |
-| Test date | 2026-12-20 (camera/develop), 2026-12-21 (first UI layout candidate) and 2026-12-22 (full-width preview candidate build) |
+| Test date | 2026-12-20 (camera/develop), 2026-12-21 (first UI layout candidate), 2026-12-22 (full-width preview candidate verified on device; tap-to-focus crash report), 2026-12-23 (tap-mask dimension fix candidate built) |
 
 ### Patches used
 
@@ -175,7 +178,8 @@ runtime dylib and global device spoofing disabled:
 | `patches.swiftABICompatibility` | Disabled: iOS 26.7.1 already provides the TipKit symbol missing on iOS 18.3. |
 | `patches.bypassDeviceSupportGate` | Replaces the verified `LensSpecObjc.isDeviceSupported` body at `0x100474858` with `mov w0, #1; ret`. |
 | `patches.cameraDeviceModelFallback` | Replaces `nextcam::apple::deviceModel()` at `0x1023da650` with `mov w0, #101; ret` (`DEVICE_MODEL_IPHONE_12_PRO`). `iPhone14,6` is absent from Bonsai's device-model table and embedded camera characteristics, so the fallback uses an iPhone 12 Pro profile; there is no SE 3 calibration. |
-| `patches.cameraUILayoutFix` | **Follow-up candidate built, pending on-device verification.** Keeps the phone's full-width viewfinder geometry, changes `CameraUIView.bottomPanelHeight`'s `-64.0` reserve to `-7.0` so the bottom panel is 140 pt instead of 83 pt, and changes three row-height instructions to `nop` so the rows are 63 pt/77 pt instead of two equal 41.5 pt rows. |
+| `patches.cameraUILayoutFix` | Keeps the phone's full-width viewfinder geometry, changes `CameraUIView.bottomPanelHeight`'s `-64.0` reserve to `-7.0` so the bottom panel is 140 pt instead of 83 pt, and changes three row-height instructions to `nop` so the rows are 63 pt/77 pt instead of two equal 41.5 pt rows. **Verified on device:** the owner confirmed the preview is nice and large and that photos capture, develop and look good. |
+| `patches.cameraTapMaskDimensionFix` | **Candidate built, pending on-device verification.** In `AeGpuBackend::updateTapWeightMask`, changes the four instructions computing `tap_weight_mask` dimensions as `ae_zsl_frame.width / 4` and `height / 4` to `(width + 4) >> 2` and `(height + 4) >> 2`, so degenerate 1x1 startup ZSL frames produce a valid 1x1 Metal texture descriptor instead of a 0x0 descriptor that aborts. |
 
 ### Camera capture and photo development work
 
@@ -224,7 +228,7 @@ showed, however, a centered 332.25x443 pt preview with about 21.4 pt side border
 about y = 84..527 pt; mode pill about 10 pt above the panel; shutter row about 590..667 pt),
 which the owner found too narrow.
 
-### Full-width preview follow-up candidate (pending on-device verification)
+### Full-width preview candidate (verified on device)
 
 The follow-up keeps the phone geometry branch (verified byte-exact as an unchanged guard)
 so the preview remains full-width 375x500 pt at y = 84..584 pt, keeps the three iPad
@@ -251,7 +255,7 @@ binaries are left byte-identical.
 
 ### Build and verification status
 
-The rebuild of the current full-width candidate differs from the original IPA only in
+The rebuild of the full-width preview candidate differs from the original IPA only in
 `Payload/Indigo.app/Indigo`: 29 bytes across 7 ranges (2 bytes for the `bottomPanelHeight`
 immediate, 12 bytes in 3 row-height instruction ranges, 7 gate bytes in 2 ranges, 8
 camera-fallback bytes). No plist, extension, framework or dylib entries changed relative to
@@ -260,10 +264,56 @@ ranges differ: the geometry branch is restored to its original `b.ne` (`1f2003d5
 `c1010054`) and the panel-height immediate changes (`080a` -> `8803`). The build is
 deterministic and byte-verified against the original Bonsai binary.
 
-The camera capture/develop result and the first UI candidate's overlap/clipping fix were
-verified on device; the current full-width preview candidate has been byte-verified and
-covered by synthetic Mach-O tests, but **has not yet been verified on the SE 3** and must be
-re-signed by the owner before installation.
+After external signing and installation, the owner confirmed on the SE 3 that the full-width
+preview looks nice and large, and that photos capture, develop and look good. The camera
+capture/develop results and the overlap/clipping fix are therefore verified on device with
+this layout. Tapping the preview to focus still crashed the app.
+
+### Tap-to-focus crash and dimension fix candidate (pending on-device verification)
+
+The owner provided the SE 3 crash report `Indigo-2026-12-22-110229.ips`. It reports
+`EXC_CRASH`/`SIGABRT` on a GPU auto-exposure timer thread inside
+`nextcam::AeGpuBackend::updateTapWeightMask` -> `recreateTexture2dIfStale` ->
+`MTLTextureDescriptorInternal validateWithDevice:` -> `abort`. No assertion string is present
+in the `.ips`; the rejected descriptor field was inferred from the Metal validation stack and
+the dimension math.
+
+In `AeGpuBackend::updateTapWeightMask`, the `tap_weight_mask` texture dimensions are computed
+as `ae_zsl_frame.width / 4` and `height / 4`, where the divisor is the integer `AeConfig`
+field `4`. On a degenerate startup ZSL frame, `rgbFromRawExtents` min-clamps the frame to
+1x1, so `1 / 4` truncates to 0 and `newTextureWithDescriptor:` aborts while validating the
+0x0 descriptor. The new `patches.cameraTapMaskDimensionFix` rule
+(`indigo-camera-tap-mask-min-dimensions`) rewrites the four arm64 instructions at
+`0x1004b411c..0x1004b412b` in a main arm64/arm64e `MH_EXECUTE` slice:
+
+| Address | Instruction word (little-endian bytes) | Original | Patched | Effect |
+| --- | --- | --- | --- | --- |
+| `0x1004b411c` | `0x1ad70ea8` -> `0x910012a8` (`a80ed71a` -> `a8120091`) | `sdiv w8, w21, w23` | `add x8, x21, #4` | Start of the width computation |
+| `0x1004b4120` | `0x93407d04` -> `0xd342fd04` (`047d4093` -> `04fd42d3`) | `sxtw x4, w8` | `lsr x4, x8, #2` | Width is at least 1 |
+| `0x1004b4124` | `0x1ad80ec8` -> `0x910012c8` (`c80ed81a` -> `c8120091`) | `sdiv w8, w22, w24` | `add x8, x22, #4` | Start of the height computation |
+| `0x1004b4128` | `0x93407d05` -> `0xd342fd05` (`057d4093` -> `05fd42d3`) | `sxtw x5, w8` | `lsr x5, x8, #2` | Height is at least 1 |
+
+The divisor registers `w23`/`w24` hold the integer `AeConfig` field `4`. The patched window
+disassembles as `add x8, x21, #4; lsr x4, x8, #2; add x8, x22, #4; lsr x5, x8, #2`. Twelve
+bytes change across 4 aligned ranges (the top byte of each instruction word is unchanged):
+`0x4b411d`, `0x4b4121`, `0x4b4125`, `0x4b4129` (3 bytes each). The rule is located by a
+unique 40-byte context fingerprint at `context_vm=0x1004b4110` (site offset 12, length 16)
+and fails closed on partial, mismatched or duplicate contexts. The 16-byte patch window
+changes from `a80ed71a047d4093c80ed81a057d4093` to
+`a812009104fd42d3c812009105fd42d3`.
+
+Normal full-resolution frames keep essentially the same mask; degenerate startup frames get
+a harmless 1x1 mask instead of aborting. A known minor trade-off is that the tap-parameter
+cache can leave that tap with a 1x1 mask until the user taps again. Tap focus still runs, and
+camera capture, photo development and non-tap AE code are untouched.
+
+The tap-fix candidate rebuild differs from the original IPA only in `Payload/Indigo.app/Indigo`:
+41 bytes across 11 ranges (the same 29 layout/gate/fallback bytes plus 12 bytes in 4 ranges at
+`0x4b411d`, `0x4b4121`, `0x4b4125`, `0x4b4129`). Relative to the verified full-width candidate,
+only those 12 bytes differ; the 269 archive entries are unchanged and the build is
+deterministic (two builds produced identical output). The candidate is covered by synthetic
+Mach-O tests and verified byte-exact against the original Bonsai binary, but **has not yet been
+verified on the SE 3** and must be re-signed by the owner before installation.
 
 ## Artifacts and checksums
 
@@ -280,7 +330,8 @@ To verify local copies you already have:
 | Patched XR v8 unsigned IPA (output) | 234,414,118 | `dc0f14147ea9570e7668fe3d426c19efa6ba45a6dc61d1fa1d285e76126a3354` |
 | Patched SE 3 unsigned IPA, camera-working candidate without UI layout fix (output) | 234,414,152 | `86a0ec9eb9f4b6780ffa47b451c27bcb2abfd30ca570dad84c00f01e841059e3` |
 | Patched SE 3 unsigned IPA, first UI layout candidate (iPad geometry), tested on device (output) | 234,414,186 | `a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3` |
-| Patched SE 3 unsigned IPA, full-width preview UI candidate, on-device verification pending (output) | 234,414,156 | `4b04f2f3a3c354923eba8e2319eff1084ead8ca92986dc3f9daa720fb0e9419e` |
+| Patched SE 3 unsigned IPA, full-width preview UI candidate, preview/capture/develop verified on device (output) | 234,414,156 | `4b04f2f3a3c354923eba8e2319eff1084ead8ca92986dc3f9daa720fb0e9419e` |
+| Patched SE 3 unsigned IPA, full-width preview + tap-mask dimension fix, on-device verification pending (output) | 234,414,154 | `b7a10445e75d0ea814ce22f53073e36625f93b95259abb81e15b757fb7d30db8` |
 
 Repository files:
 
@@ -288,11 +339,14 @@ Repository files:
 - [`artifacts/v8-patch-summary.json`](artifacts/v8-patch-summary.json) — sanitized machine-readable
   summary of the XR v8 patch report (addresses, replacement bytes, modified files, checksums).
 - [`artifacts/se3-ios26-profile.json`](artifacts/se3-ios26-profile.json) — the exact `iospatcher`
-  profile for the SE 3 / iOS 26.7.1 build, including `cameraUILayoutFix`.
+  profile for the SE 3 / iOS 26.7.1 build, including `cameraUILayoutFix` and
+  `cameraTapMaskDimensionFix`.
 - [`artifacts/se3-ios26-patch-summary.json`](artifacts/se3-ios26-patch-summary.json) — sanitized
   summary of the first SE 3 UI layout candidate (iPad geometry) report.
 - [`artifacts/se3-ios26-fullwidth-patch-summary.json`](artifacts/se3-ios26-fullwidth-patch-summary.json) —
-  sanitized summary of the current full-width preview SE 3 UI candidate report.
+  sanitized summary of the full-width preview SE 3 UI candidate report.
+- [`artifacts/se3-ios26-tapfix-patch-summary.json`](artifacts/se3-ios26-tapfix-patch-summary.json) —
+  sanitized summary of the full-width preview + tap-mask dimension fix candidate report.
 - [`artifacts/checksums.sha256`](artifacts/checksums.sha256) — checksums for this repository's
   artifacts and local IPA digests.
 
@@ -325,19 +379,24 @@ The input SHA-256 should be
 output SHA-256 with the same Python/zlib version is
 `dc0f14147ea9570e7668fe3d426c19efa6ba45a6dc61d1fa1d285e76126a3354`.
 
-SE 3 / iOS 26.7.1 full-width preview UI candidate:
+SE 3 / iOS 26.7.1 full-width preview + tap-mask dimension fix candidate (pending on-device
+verification):
 
 ```bash
-git checkout 7b0d7d4   # or later main
+git checkout 332de2c   # or later main
 
 "$PATCHER/.venv/bin/iospatcher" patch \
   /path/to/com.adobelabs.bonsai_v1.2.1.ipa \
-  --output /path/to/indigo-se3-ios26-fullwidth-unsigned.ipa \
+  --output /path/to/indigo-se3-ios26-fullwidth-tapfix-unsigned.ipa \
   --config "$REPORT/artifacts/se3-ios26-profile.json" \
-  --json --report /path/to/se3-fullwidth-report.json
+  --json --report /path/to/se3-fullwidth-tapfix-report.json
 ```
 
-The expected full-width preview candidate output SHA-256 with the same Python/zlib version is
+The expected output SHA-256 with the same Python/zlib version is
+`b7a10445e75d0ea814ce22f53073e36625f93b95259abb81e15b757fb7d30db8`. The previous
+full-width preview candidate (no tap-mask key, confirmed on device for preview/capture/develop
+but crashing on tap) reproduces with patcher commit `7b0d7d4` and this repository at commit
+`78fa841`: expected output SHA-256
 `4b04f2f3a3c354923eba8e2319eff1084ead8ca92986dc3f9daa720fb0e9419e`. The same profile at patcher
 commit `7c75999` produced the tested first UI layout candidate
 (`a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3`). The earlier

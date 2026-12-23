@@ -4,11 +4,13 @@
 # dc0f14147ea9570e7668fe3d426c19efa6ba45a6dc61d1fa1d285e76126a3354  com.adobelabs.bonsai_v1.2.1_patched_v8_camerafallback_unsigned.ipa (XR v8 patched output)
 # 86a0ec9eb9f4b6780ffa47b451c27bcb2abfd30ca570dad84c00f01e841059e3  com.adobelabs.bonsai_v1.2.1_und3fined_patched_se3_ios26_unsigned.ipa (SE 3 camera-working candidate, no UI layout fix)
 # a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3  com.adobelabs.bonsai_v1.2.1_und3fined_patched_se3_ios26_ui_unsigned.ipa (SE 3 first UI layout candidate with iPad geometry, tested on device)
-# 4b04f2f3a3c354923eba8e2319eff1084ead8ca92986dc3f9daa720fb0e9419e  com.adobelabs.bonsai_v1.2.1_und3fined_patched_se3_ios26_fullwidth_unsigned.ipa (SE 3 full-width preview UI candidate, on-device verification pending)
+# 4b04f2f3a3c354923eba8e2319eff1084ead8ca92986dc3f9daa720fb0e9419e  com.adobelabs.bonsai_v1.2.1_und3fined_patched_se3_ios26_fullwidth_unsigned.ipa (SE 3 full-width preview UI candidate, preview/capture/develop verified on device; tap-to-focus crash)
+# b7a10445e75d0ea814ce22f53073e36625f93b95259abb81e15b757fb7d30db8  com.adobelabs.bonsai_v1.2.1_und3fined_patched_se3_ios26_fullwidth_tapfix_unsigned.ipa (SE 3 full-width preview + tap-mask dimension fix candidate, on-device verification pending)
 caa3885746365278388581bfcfdddacce03729ca8ca862b2cef0a6be096a1ba7  artifacts/se3-ios26-patch-summary.json
-f4c7b8deb29262c0f755071e640d4779d48a84236f4b00515b73f4196fabd9e7  artifacts/se3-ios26-profile.json
-e90e1c36cb07ca5585ab3d029672b731d6f1245e7aa989673482a4e708620dde  artifacts/se3-ios26-fullwidth-patch-summary.json
+716b53d9fd93627ab0055db54b9c3fdb14ee324bf0032db3a0b34d9e8118dbde  artifacts/se3-ios26-profile.json
+e679bfaade46c8e06a827a6f61a4a78b40e4de0bd6a0f3d151e3fe267c6b4391  artifacts/se3-ios26-fullwidth-patch-summary.json
+126eab790ccdfede3bc9588e10b96f9fe9a0eed9a833f45c42cad5184b255a38  artifacts/se3-ios26-tapfix-patch-summary.json
 052a3401a704e19377340c512aabf860e93bd9fdc60bb2b6d1540432be115cc7  artifacts/v8-patch-summary.json
 cd06c2802f11ea13ede472de6e24bb64a7862fabcd66e4f16b1e1a27dde9326c  artifacts/v8-profile.json
-151e98bd501005c856dc1d5646f168026d1e3722ab35c8727a976d94fdce9fe3  README.md
+460756956851d463a01508d906801ff027ad43642fa4b1094cc227d1270f4865  README.md
 8106c8b7cb05289a394c3f2bfc903bd40a294774a7aad593803a8f7daa18af57  LICENSE

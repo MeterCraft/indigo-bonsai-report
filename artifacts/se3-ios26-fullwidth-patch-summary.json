@@ -74,7 +74,7 @@
     "camera_ui_layout_fix": {
       "rule": "indigo-camera-small-screen-layout",
       "architecture": "arm64",
-      "status": "applied-pending-device-verification",
+      "status": "applied-verified-on-device-preview-capture-develop-tap-crash-remains",
       "description": "Keeps the phone full-width viewfinder geometry (375x500 pt on the SE) and expands the bottom panel from 83 pt to 140 pt by changing the bottomPanelHeight reserve from -64.0 to -7.0. The three row-height branches are changed to nop to select the iPad rows (63 pt mode row and 77 pt capture rows). The 140 pt panel overlays the lower 57 pt of the preview, leaving a full-width 375x443 pt visible image at y=84..527 with no side borders.",
       "geometry_guard": {
         "site": "camera-view-phone-geometry",
@@ -158,7 +158,7 @@
     "fullwidth_preview_ui_candidate": {
       "local_output_size_bytes": 234414156,
       "local_output_sha256": "4b04f2f3a3c354923eba8e2319eff1084ead8ca92986dc3f9daa720fb0e9419e",
-      "status": "built and byte-verified; on-device UI verification pending external signing and installation"
+      "status": "verified on device: owner confirmed preview is nice and large, capture works, developed photos look good; tapping the preview to focus still crashed (addressed by the tap-mask dimension fix candidate)"
     }
   }
 }

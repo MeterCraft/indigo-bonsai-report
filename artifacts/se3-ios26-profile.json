@@ -19,7 +19,8 @@
     "swiftABICompatibility": false,
     "bypassDeviceSupportGate": true,
     "cameraDeviceModelFallback": true,
-    "cameraUILayoutFix": true
+    "cameraUILayoutFix": true,
+    "cameraTapMaskDimensionFix": true
   },
   "signing": {
     "tool": "none"
