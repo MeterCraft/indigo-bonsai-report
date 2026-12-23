@@ -19,9 +19,10 @@
 > capture/develop working, but left about 21.4 pt side borders around the preview. A
 > follow-up candidate keeps the full-width phone viewfinder and enlarges the bottom panel to
 > 140 pt; the owner confirmed on device that it shows a nice, large preview and that capture
-> and photo development still work and look good. Tapping the preview to focus still crashed
-> the app; that crash was traced to a zero-sized GPU AE tap-weight-mask texture and an opt-in
-> dimension fix candidate is **pending on-device verification** (see
+> and photo development still work and look good. Tapping the preview to focus crashed the
+> app; that crash was traced to a zero-sized GPU AE tap-weight-mask texture and fixed by an
+> opt-in dimension fix. The owner confirmed on device that **tapping to focus now works,
+> nothing crashes anymore, and photo capture/development still work** (see
 > [iPhone SE (3rd generation) on iOS 26.7.1](#iphone-se-3rd-generation-on-ios-2671)).
 
 This repository is the separate report/case study for that work. The actual patching tool is
@@ -165,7 +166,7 @@ rebooting the phone. A supported iPhone is the practical way to use Project Indi
 | Device | iPhone SE (3rd generation, `iPhone14,6`, board `D49AP`), Apple A15 Bionic, 4 GB RAM, 375x667 pt screen |
 | OS | iOS 26.7.1, stock (no jailbreak) |
 | App | Project Indigo / Bonsai `1.2.1` (`com.adobelabs.bonsai`), signed externally by the owner |
-| Test date | 2026-12-20 (camera/develop), 2026-12-21 (first UI layout candidate), 2026-12-22 (full-width preview candidate verified on device; tap-to-focus crash report), 2026-12-23 (tap-mask dimension fix candidate built) |
+| Test date | 2026-12-20 (camera/develop), 2026-12-21 (first UI layout candidate), 2026-12-22 (full-width preview candidate verified on device; tap-to-focus crash report), 2026-12-23 (tap-mask dimension fix built and verified on device: focus works, no crashes, capture/develop still work) |
 
 ### Patches used
 
@@ -179,7 +180,7 @@ runtime dylib and global device spoofing disabled:
 | `patches.bypassDeviceSupportGate` | Replaces the verified `LensSpecObjc.isDeviceSupported` body at `0x100474858` with `mov w0, #1; ret`. |
 | `patches.cameraDeviceModelFallback` | Replaces `nextcam::apple::deviceModel()` at `0x1023da650` with `mov w0, #101; ret` (`DEVICE_MODEL_IPHONE_12_PRO`). `iPhone14,6` is absent from Bonsai's device-model table and embedded camera characteristics, so the fallback uses an iPhone 12 Pro profile; there is no SE 3 calibration. |
 | `patches.cameraUILayoutFix` | Keeps the phone's full-width viewfinder geometry, changes `CameraUIView.bottomPanelHeight`'s `-64.0` reserve to `-7.0` so the bottom panel is 140 pt instead of 83 pt, and changes three row-height instructions to `nop` so the rows are 63 pt/77 pt instead of two equal 41.5 pt rows. **Verified on device:** the owner confirmed the preview is nice and large and that photos capture, develop and look good. |
-| `patches.cameraTapMaskDimensionFix` | **Candidate built, pending on-device verification.** In `AeGpuBackend::updateTapWeightMask`, changes the four instructions computing `tap_weight_mask` dimensions as `ae_zsl_frame.width / 4` and `height / 4` to `(width + 4) >> 2` and `(height + 4) >> 2`, so degenerate 1x1 startup ZSL frames produce a valid 1x1 Metal texture descriptor instead of a 0x0 descriptor that aborts. |
+| `patches.cameraTapMaskDimensionFix` | In `AeGpuBackend::updateTapWeightMask`, changes the four instructions computing `tap_weight_mask` dimensions as `ae_zsl_frame.width / 4` and `height / 4` to `(width + 4) >> 2` and `(height + 4) >> 2`, so degenerate 1x1 startup ZSL frames produce a valid 1x1 Metal texture descriptor instead of a 0x0 descriptor that aborts. **Verified on device:** the owner confirmed tap-to-focus works, nothing crashes anymore, and capture/develop still work. |
 
 ### Camera capture and photo development work
 
@@ -269,7 +270,7 @@ preview looks nice and large, and that photos capture, develop and look good. Th
 capture/develop results and the overlap/clipping fix are therefore verified on device with
 this layout. Tapping the preview to focus still crashed the app.
 
-### Tap-to-focus crash and dimension fix candidate (pending on-device verification)
+### Tap-to-focus crash and dimension fix (verified on device)
 
 The owner provided the SE 3 crash report `Indigo-2026-12-22-110229.ips`. It reports
 `EXC_CRASH`/`SIGABRT` on a GPU auto-exposure timer thread inside
@@ -307,13 +308,15 @@ a harmless 1x1 mask instead of aborting. A known minor trade-off is that the tap
 cache can leave that tap with a 1x1 mask until the user taps again. Tap focus still runs, and
 camera capture, photo development and non-tap AE code are untouched.
 
-The tap-fix candidate rebuild differs from the original IPA only in `Payload/Indigo.app/Indigo`:
+The tap-fix rebuild differs from the original IPA only in `Payload/Indigo.app/Indigo`:
 41 bytes across 11 ranges (the same 29 layout/gate/fallback bytes plus 12 bytes in 4 ranges at
-`0x4b411d`, `0x4b4121`, `0x4b4125`, `0x4b4129`). Relative to the verified full-width candidate,
-only those 12 bytes differ; the 269 archive entries are unchanged and the build is
-deterministic (two builds produced identical output). The candidate is covered by synthetic
-Mach-O tests and verified byte-exact against the original Bonsai binary, but **has not yet been
-verified on the SE 3** and must be re-signed by the owner before installation.
+`0x4b411d`, `0x4b4121`, `0x4b4125`, `0x4b4129`). Relative to the full-width candidate
+(confirmed on device for preview/capture/develop), only those 12 bytes differ; the 269 archive
+entries are unchanged and the build is deterministic (two builds produced identical output).
+The fix is covered by synthetic Mach-O tests and verified byte-exact against the original
+Bonsai binary. After external signing and installation, the owner confirmed on the SE 3 that
+**the tap-to-focus crash is gone, focus works, nothing crashes anymore, and photo capture and
+development still work**.
 
 ## Artifacts and checksums
 
@@ -331,7 +334,7 @@ To verify local copies you already have:
 | Patched SE 3 unsigned IPA, camera-working candidate without UI layout fix (output) | 234,414,152 | `86a0ec9eb9f4b6780ffa47b451c27bcb2abfd30ca570dad84c00f01e841059e3` |
 | Patched SE 3 unsigned IPA, first UI layout candidate (iPad geometry), tested on device (output) | 234,414,186 | `a7d2c35b52c1ac1f96307dc66083cb7db80e825d11c6420130282eaff642bce3` |
 | Patched SE 3 unsigned IPA, full-width preview UI candidate, preview/capture/develop verified on device (output) | 234,414,156 | `4b04f2f3a3c354923eba8e2319eff1084ead8ca92986dc3f9daa720fb0e9419e` |
-| Patched SE 3 unsigned IPA, full-width preview + tap-mask dimension fix, on-device verification pending (output) | 234,414,154 | `b7a10445e75d0ea814ce22f53073e36625f93b95259abb81e15b757fb7d30db8` |
+| Patched SE 3 unsigned IPA, full-width preview + tap-mask dimension fix, verified on device (output) | 234,414,154 | `b7a10445e75d0ea814ce22f53073e36625f93b95259abb81e15b757fb7d30db8` |
 
 Repository files:
 
@@ -379,8 +382,7 @@ The input SHA-256 should be
 output SHA-256 with the same Python/zlib version is
 `dc0f14147ea9570e7668fe3d426c19efa6ba45a6dc61d1fa1d285e76126a3354`.
 
-SE 3 / iOS 26.7.1 full-width preview + tap-mask dimension fix candidate (pending on-device
-verification):
+SE 3 / iOS 26.7.1 full-width preview + tap-mask dimension fix (verified on device):
 
 ```bash
 git checkout 332de2c   # or later main

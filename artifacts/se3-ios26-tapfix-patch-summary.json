@@ -75,7 +75,7 @@
     "camera_ui_layout_fix": {
       "rule": "indigo-camera-small-screen-layout",
       "architecture": "arm64",
-      "status": "applied-verified-on-device-preview-capture-develop-tap-crash-remains",
+      "status": "applied-verified-on-device",
       "description": "Keeps the phone full-width viewfinder geometry (375x500 pt on the SE) and expands the bottom panel from 83 pt to 140 pt by changing the bottomPanelHeight reserve from -64.0 to -7.0. The three row-height branches are changed to nop to select the iPad rows (63 pt mode row and 77 pt capture rows). The 140 pt panel overlays the lower 57 pt of the preview, leaving a full-width 375x443 pt visible image at y=84..527 with no side borders.",
       "geometry_guard": {
         "site": "camera-view-phone-geometry",
@@ -123,7 +123,7 @@
     "camera_tap_mask_dimension_fix": {
       "rule": "indigo-camera-tap-mask-min-dimensions",
       "architecture": "arm64",
-      "status": "applied-pending-device-verification",
+      "status": "applied-verified-on-device",
       "address": "0x1004b411c",
       "context_vm": "0x1004b4110",
       "site_offset": 12,
@@ -183,7 +183,7 @@
     "fullwidth_tapfix_candidate": {
       "local_output_size_bytes": 234414154,
       "local_output_sha256": "b7a10445e75d0ea814ce22f53073e36625f93b95259abb81e15b757fb7d30db8",
-      "status": "built and byte-verified (two deterministic builds identical); on-device tap-to-focus verification pending external signing and installation",
+      "status": "verified on device via external signing: tap-to-focus works, nothing crashes anymore, photo capture and development still work and developed photos look good",
       "crash_report_analyzed": "Indigo-2026-12-22-110229.ips: EXC_CRASH/SIGABRT on an AE timer thread in nextcam::AeGpuBackend::updateTapWeightMask -> recreateTexture2dIfStale -> MTLTextureDescriptorInternal validateWithDevice: -> abort; zero dimensions inferred from the validation stack and dimension math (no assertion string present)"
     }
   }

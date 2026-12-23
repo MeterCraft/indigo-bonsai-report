@@ -74,7 +74,7 @@
     "camera_ui_layout_fix": {
       "rule": "indigo-camera-small-screen-layout",
       "architecture": "arm64",
-      "status": "applied-pending-device-verification",
+      "status": "applied-verified-on-device-superseded-by-fullwidth-layout",
       "description": "Selects the iPad camera geometry and row-height branches on the 375x667 pt SE 3 screen: centered 3:4 preview, 140 pt bottom panel, 63 pt mode row and 77 pt capture rows.",
       "unchanged_phone_branches": [
         "HUD MacroModeView visibility (0x10009141c)",
